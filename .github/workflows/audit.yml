@@ -1,0 +1,61 @@
+name: CTest execution audit
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit (${{ matrix.lane }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: linux
+            runner: ubuntu-24.04
+          - lane: macos
+            runner: macos-15
+    defaults:
+      run:
+        shell: bash
+    env:
+      AUDIT_LANE: ${{ matrix.lane }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        id: python
+        with:
+          python-version: "3.12"
+      - name: Run CLI regressions
+        run: python3 -m unittest discover -s tests -v
+      - name: Configure and build the C++ demo
+        id: build
+        run: |
+          cmake -S examples/ctest -B build
+          cmake --build build
+      - name: Run the scalar shard
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ctest --test-dir build --output-on-failure --no-tests=error -R '^dot\.scalar$' --output-junit scalar.xml
+      - name: Run the pairwise shard
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: ctest --test-dir build --output-on-failure --no-tests=error -R '^dot\.pairwise$' --output-junit pairwise.xml
+      - name: Audit execution evidence
+        id: audit
+        if: ${{ !cancelled() && steps.python.outcome == 'success' }}
+        run: |
+          python3 -m ci_test_execution_audit --contract examples/contract.json \
+            --lane "$AUDIT_LANE" --report build/scalar.xml --report build/pairwise.xml | tee audit.json
+      - name: Upload reports and audit
+        if: ${{ !cancelled() && steps.audit.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: execution-evidence-${{ matrix.lane }}
+          path: |
+            build/scalar.xml
+            build/pairwise.xml
+            audit.json
+          if-no-files-found: error

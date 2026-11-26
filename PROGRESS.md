@@ -17,3 +17,26 @@ ctest --test-dir build --output-on-failure --output-junit ctest.xml
 python3 -m ci_test_execution_audit --contract examples/contract.json \
   --lane macos --report build/ctest.xml
 ```
+
+## 2026-11-26 · Verdicts, shards, waivers, and CI
+
+- Started 2026-11-26 17:10:25 +0800. Initial acceptance finished 2026-11-26 17:16:48 +0800.
+- A case passes when CTest reports `status="run"` without a failure, error, or skip, and its `system-out` has an exact trace for the expected backend. A different or conflicting trace is a mismatch. An unconfirmed pass or absent trace produces insufficient evidence.
+- Pass one `--report` per expected shard. Case IDs must be unique across all supplied reports. A missing report blocks the lane and makes unseen cases unverified. If every supplied report is readable, an absent case is classified as missing.
+- A lane may add `waivers` keyed by required case ID. Each waiver specifies `outcome` (`missing` or `skipped`), a reason, and `expires_on` as a date inclusive in UTC. The audit records the original outcome and the waiver status. The CLI exits 0 for `passed` or `passed_with_waivers`, 1 for an unmet audit, and 2 for invalid input.
+- The Actions matrix declares `ubuntu-24.04` and `macos-15`. It runs a separate CTest shard per backend and uploads the available reports and audit JSON. Workflow structure passed actionlint 1.7.12.
+- All 16 Python regressions and both real CTest shards passed on macOS 27.0 arm64 (Apple Clang 21.0.0, Python 3.12.5, CTest 3.31.6) and Ubuntu 24.04.5 arm64 in a local container (GCC 13.3.0, Python 3.12.3, CTest 3.28.3). Both lane audits returned `passed`.
+- A temporary macOS CTest project using the demo source exercised a wrong backend, an explicit skip, a forced failure with a correct trace, a CTest pass without a trace, and an absent case. The auditor returned 1 and produced the five expected outcomes. A separate `ctest -N --output-junit listing.xml` listed four tests and produced zero testcase records. The audit failed. Supplying an absent shard alongside the mixed report also failed.
+- Verification scope. The workflow ran locally at the command level. GitHub-hosted execution, including the x64 Linux runner, remains unverified. The runner is declared metadata, and the caller supplies the expected report paths. The audit relies on CTest's report and traces emitted by the test implementation.
+
+Run from the project root. Use `--lane linux` on Linux or `--lane macos` on macOS.
+
+```sh
+python3 -m unittest discover -s tests -v
+cmake -S examples/ctest -B build
+cmake --build build
+ctest --test-dir build --output-on-failure --no-tests=error -R '^dot\.scalar$' --output-junit scalar.xml
+ctest --test-dir build --output-on-failure --no-tests=error -R '^dot\.pairwise$' --output-junit pairwise.xml
+python3 -m ci_test_execution_audit --contract examples/contract.json \
+  --lane macos --report build/scalar.xml --report build/pairwise.xml
+```

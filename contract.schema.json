@@ -25,6 +25,12 @@
             "description": "Exact CTest testcase names mapped to the backend each case must execute.",
             "propertyNames": {"$ref": "#/$defs/name"},
             "additionalProperties": {"$ref": "#/$defs/identifier"}
+          },
+          "waivers": {
+            "type": "object",
+            "description": "Optional exceptions keyed by a required case in this lane. Expiry is inclusive in UTC. The CLI checks that each key names a required case.",
+            "propertyNames": {"$ref": "#/$defs/name"},
+            "additionalProperties": {"$ref": "#/$defs/waiver"}
           }
         }
       }
@@ -32,6 +38,20 @@
   },
   "$defs": {
     "identifier": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*(?![\\s\\S])"},
-    "name": {"type": "string", "pattern": "^\\S(?:[\\s\\S]*\\S)?(?![\\s\\S])"}
+    "name": {"type": "string", "pattern": "^\\S(?:[\\s\\S]*\\S)?(?![\\s\\S])"},
+    "waiver": {
+      "type": "object",
+      "required": ["outcome", "reason", "expires_on"],
+      "additionalProperties": false,
+      "properties": {
+        "outcome": {"enum": ["missing", "skipped"]},
+        "reason": {"$ref": "#/$defs/name"},
+        "expires_on": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(?![\\s\\S])"
+        }
+      }
+    }
   }
 }
