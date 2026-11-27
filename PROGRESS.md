@@ -40,3 +40,11 @@ ctest --test-dir build --output-on-failure --no-tests=error -R '^dot\.pairwise$'
 python3 -m ci_test_execution_audit --contract examples/contract.json \
   --lane macos --report build/scalar.xml --report build/pairwise.xml
 ```
+
+## 2026-11-27 · v0.1.0 release candidate
+
+- Started 2026-11-27 17:00:48 +0800. Local candidate acceptance finished 2026-11-27 17:06:44 +0800.
+- Added the MIT license and a README with the sharded C++ demo, a listing-only comparison, and instructions for reading and integrating the audit. All demo and regression inputs are original synthetic examples.
+- Executed both README examples from fresh copies of the candidate on macOS 27.0 arm64 (Python 3.12.5 and CTest 3.31.6) and Ubuntu 24.04.5 arm64 in Colima (Python 3.12.3 and CTest 3.28.3). Each platform passed all 16 Python regressions, both CTest shards, and the end-to-end JSON assertions for the backend traces.
+- On both platforms, CTest listed both registered tests in the comparison run and emitted zero testcase records. The auditor returned exit code 1, reported both required cases missing, and marked the lane failed. The workflow also passed actionlint 1.7.12.
+- The runner label and expected shard paths come from CI configuration. The audit relies on fresh CTest evidence and traces from the test implementation. Consult the repository's Actions run for the GitHub-hosted verification.
